@@ -1,0 +1,12 @@
+# python caches
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# generated artifacts
+theta.csv
+regression.svg
+
+# Claude working files (not part of the deliverable)
+CLAUDE.md
+.claude/
