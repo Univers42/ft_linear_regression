@@ -245,7 +245,7 @@ class TestPrecisionPlot(CliCase):
 
     def test_plot_writes_svg(self) -> None:
         d = self.workdir(trained=True)
-        r = run([PLOT], cwd=d)
+        r = run([PLOT, "--svg"], cwd=d)  # force SVG so the assertion is env-independent
         self.no_crash(r)
         self.assertEqual(r.returncode, 0)
         svg = Path(d) / "regression.svg"

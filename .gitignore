@@ -6,6 +6,7 @@ __pycache__/
 # generated artifacts
 theta.csv
 regression.svg
+regression.png
 
 # Claude working files (not part of the deliverable)
 CLAUDE.md

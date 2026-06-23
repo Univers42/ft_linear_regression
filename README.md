@@ -63,13 +63,17 @@ an **identical** result (`make bench`):
 ## Bonus
 
 ```sh
-python3 precision.py   # R² (coefficient of determination) + MSE / RMSE / MAE
-python3 plot.py        # ASCII scatter in the terminal + regression.svg
+python3 precision.py        # R² (coefficient of determination) + MSE / RMSE / MAE
+python3 plot.py             # matplotlib PNG if installed, else SVG (+ ASCII preview)
+python3 plot.py --show      # matplotlib window
+python3 plot.py --svg       # force the dependency-free SVG
 ```
 
-`plot.py` draws the data and the fitted line and is **dependency-free**: it
-writes a self-contained SVG (open in any browser) plus a quick ASCII preview, so
-the visualisation needs no plotting library.
+`plot.py` draws the data and the fitted line. It uses **matplotlib** when it is
+installed (`regression.png`, or a window with `--show`) and otherwise falls back
+to a **hand-written, dependency-free SVG** — so the visualisation works whether
+or not a plotting library is present. A quick ASCII scatter always prints to the
+terminal.
 
 On this dataset: **R² ≈ 0.733** (73 % of the price variance explained),
 `theta0 ≈ 8499.6`, `theta1 ≈ -0.0214`.

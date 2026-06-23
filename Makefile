@@ -35,6 +35,6 @@ clean:
 	rm -rf __pycache__ tests/__pycache__ .ruff_cache
 
 fclean: clean
-	rm -f theta.csv regression.svg
+	rm -f theta.csv regression.svg regression.png
 
 re: fclean all

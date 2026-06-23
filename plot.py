@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Bonus: visualise the data and the regression line.
 
-Dependency-free by design: it writes a self-contained SVG (open it in any
-browser) and prints a quick ASCII scatter to the terminal for instant feedback.
-Drawing the chart by hand keeps the project free of plotting libraries.
+Uses matplotlib when it is installed (saves regression.png, or pops a window
+with --show); otherwise falls back to a hand-written, dependency-free SVG. Use
+--svg to force the SVG path. Either way it also prints a quick ASCII scatter to
+the terminal for instant feedback.
 
 Usage:
-    python3 plot.py [data.csv]
+    python3 plot.py [data.csv] [--svg] [--show]
 """
 
 from __future__ import annotations
@@ -109,9 +110,54 @@ def ascii_plot(
     print(f"   {xmin:,.0f}{' ' * (width - 14)}{xmax:,.0f} km")
 
 
+def has_matplotlib() -> bool:
+    """True if matplotlib is importable (optional, richer rendering)."""
+    import importlib.util
+
+    return importlib.util.find_spec("matplotlib") is not None
+
+
+def write_matplotlib(
+    xs: list[float],
+    ys: list[float],
+    model: Model,
+    path: str = "regression.png",
+    show: bool = False,
+) -> None:
+    """Render with matplotlib: save a PNG (and optionally pop a window)."""
+    import matplotlib
+
+    if not show:
+        matplotlib.use("Agg")  # headless: only write the file
+    import matplotlib.pyplot as plt
+
+    xmin, xmax = min(xs), max(xs)
+    line_y = [
+        estimate_price(xmin, model.theta0, model.theta1),
+        estimate_price(xmax, model.theta0, model.theta1),
+    ]
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.scatter(xs, ys, color="#2e86de", label="data", zorder=3)
+    ax.plot([xmin, xmax], line_y, color="#e4572e", linewidth=2, label="regression")
+    ax.set_xlabel("mileage (km)")
+    ax.set_ylabel("price")
+    ax.set_title("ft_linear_regression")
+    ax.legend()
+    ax.grid(visible=True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    if show:
+        plt.show()
+    plt.close(fig)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
-    data = argv[1] if len(argv) > 1 else "data.csv"
+    flags = {a for a in argv[1:] if a.startswith("-")}
+    positional = [a for a in argv[1:] if not a.startswith("-")]
+    data = positional[0] if positional else "data.csv"
+    force_svg = "--svg" in flags
+    show = "--show" in flags
     try:
         xs, ys = load_dataset(data)
     except (OSError, ValueError) as exc:
@@ -119,8 +165,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     model = load_model(THETA_FILE)
     ascii_plot(xs, ys, model)
-    write_svg(xs, ys, model, "regression.svg")
-    print("\nWrote regression.svg (open in a browser for the full graph).")
+    if not force_svg and has_matplotlib():
+        write_matplotlib(xs, ys, model, "regression.png", show=show)
+        print("\nWrote regression.png (matplotlib).")
+    else:
+        if show and not force_svg:
+            print("plot: matplotlib not installed; writing SVG instead.", file=sys.stderr)
+        write_svg(xs, ys, model, "regression.svg")
+        print("\nWrote regression.svg (open in a browser for the full graph).")
     return 0
 
 
