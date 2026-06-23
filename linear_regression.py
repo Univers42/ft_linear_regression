@@ -15,6 +15,7 @@ the plain ``theta0 + theta1 * mileage`` on real kilometres.
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,6 +48,8 @@ def load_dataset(path: str | Path) -> tuple[list[float], list[float]]:
     with open(path, newline="") as f:
         rows = list(csv.reader(f))
     for n, row in enumerate(rows, start=1):
+        if not row or all(not cell.strip() for cell in row):
+            continue  # skip blank lines
         if len(row) != 2:
             raise ValueError(f"line {n}: expected 2 columns, got {len(row)}")
         try:
@@ -96,6 +99,62 @@ def train(
         t1 -= tmp1
         c = sum(e * e for e in errors) / (2 * m)
         history.append(c)
+        if not math.isfinite(c):
+            break  # diverged (learning rate too high)
+        if prev is not None and abs(prev - c) < tolerance:
+            break
+        prev = c
+
+    theta1 = t1 * yspan / xspan
+    theta0 = ymin + t0 * yspan - theta1 * xmin
+    return Model(theta0, theta1), history
+
+
+def train_fast(
+    xs: list[float],
+    ys: list[float],
+    learning_rate: float = DEFAULT_LR,
+    iterations: int = DEFAULT_ITERS,
+    tolerance: float = 1e-12,
+) -> tuple[Model, list[float]]:
+    """Same result as ``train`` but O(iterations) instead of O(iterations * m).
+
+    Both gradient sums are linear in the data, so they collapse to constant
+    moments (mean x, mean y, mean x^2, mean xy) computed once; each iteration is
+    then arithmetic on five scalars. The update is identical to ``train``'s — the
+    tests assert the two agree to many decimals — it just does not re-walk the
+    samples every step, so training time stops depending on the dataset size.
+    """
+    m = len(xs)
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    xspan = (xmax - xmin) or 1.0
+    yspan = (ymax - ymin) or 1.0
+    sx = sy = sxx = sxy = syy = 0.0
+    for x, y in zip(xs, ys, strict=True):
+        nx = (x - xmin) / xspan
+        ny = (y - ymin) / yspan
+        sx += nx
+        sy += ny
+        sxx += nx * nx
+        sxy += nx * ny
+        syy += ny * ny
+    sx, sy, sxx, sxy, syy = sx / m, sy / m, sxx / m, sxy / m, syy / m
+
+    t0 = 0.0
+    t1 = 0.0
+    history: list[float] = []
+    prev: float | None = None
+    for _ in range(iterations):
+        # grad0 = mean(estimate - y); grad1 = mean((estimate - y) * x)
+        grad0 = t0 + t1 * sx - sy
+        grad1 = t0 * sx + t1 * sxx - sxy
+        c = 0.5 * (t0 * t0 + 2 * t0 * t1 * sx - 2 * t0 * sy + t1 * t1 * sxx - 2 * t1 * sxy + syy)
+        t0 -= learning_rate * grad0
+        t1 -= learning_rate * grad1
+        history.append(c)
+        if not math.isfinite(c):
+            break
         if prev is not None and abs(prev - c) < tolerance:
             break
         prev = c
@@ -106,13 +165,17 @@ def train(
 
 
 def r_squared(xs: list[float], ys: list[float], model: Model) -> float:
-    """Coefficient of determination: 1 - SS_res / SS_tot (1.0 is a perfect fit)."""
+    """Coefficient of determination: 1 - SS_res / SS_tot (1.0 is a perfect fit).
+
+    Uses plain multiplication rather than ``** 2`` so a diverged (huge) model
+    overflows to ``inf`` instead of raising OverflowError.
+    """
     mean_y = sum(ys) / len(ys)
-    ss_tot = sum((y - mean_y) ** 2 for y in ys)
-    ss_res = sum(
-        (y - estimate_price(x, model.theta0, model.theta1)) ** 2
-        for x, y in zip(xs, ys, strict=True)
-    )
+    ss_tot = sum((y - mean_y) * (y - mean_y) for y in ys)
+    ss_res = 0.0
+    for x, y in zip(xs, ys, strict=True):
+        d = y - estimate_price(x, model.theta0, model.theta1)
+        ss_res += d * d
     if ss_tot == 0:
         return 1.0
     return 1.0 - ss_res / ss_tot

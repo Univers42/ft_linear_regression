@@ -1,12 +1,15 @@
 # ft_linear_regression — task runner (the project itself is pure Python).
 PY := python3
 
-.PHONY: all train predict precision plot test lint format clean fclean re
+.PHONY: all train predict precision plot test bench lint format clean fclean re
 
 all: train
 
 train:
 	$(PY) train.py
+
+bench:
+	$(PY) bench.py
 
 predict:
 	$(PY) predict.py

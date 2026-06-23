@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 
 from linear_regression import (
@@ -18,6 +19,7 @@ from linear_regression import (
     metrics,
     save_model,
     train,
+    train_fast,
 )
 
 
@@ -27,6 +29,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--learning-rate", type=float, default=DEFAULT_LR)
     parser.add_argument("--iterations", type=int, default=DEFAULT_ITERS)
     parser.add_argument("--out", default=THETA_FILE, help="where to write thetas")
+    parser.add_argument(
+        "--fast",
+        action="store_true",
+        help="O(iterations) moment-based trainer (identical result, for big datasets)",
+    )
     args = parser.parse_args(argv)
 
     if args.learning_rate <= 0 or args.iterations <= 0:
@@ -38,7 +45,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"train: cannot read {args.data}: {exc}", file=sys.stderr)
         return 1
 
-    model, history = train(xs, ys, args.learning_rate, args.iterations)
+    trainer = train_fast if args.fast else train
+    model, history = trainer(xs, ys, args.learning_rate, args.iterations)
+    # Divergence shows up as a cost that is non-finite or larger than it started;
+    # a huge-but-finite theta would otherwise overflow downstream metrics.
+    if not history or not math.isfinite(history[-1]) or history[-1] > history[0]:
+        print("train: diverged — try a smaller --learning-rate", file=sys.stderr)
+        return 1
     save_model(model, args.out)
     mt = metrics(xs, ys, model)
     print(f"Trained on {len(xs)} points in {len(history)} iterations.")

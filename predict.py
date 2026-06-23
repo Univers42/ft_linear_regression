@@ -12,6 +12,7 @@ Usage:
 
 from __future__ import annotations
 
+import math
 import sys
 
 from linear_regression import THETA_FILE, estimate_price, load_model
@@ -31,6 +32,9 @@ def read_mileage(argv: list[str]) -> float | None:
         km = float(raw)
     except ValueError:
         print(f"predict: '{raw}' is not a valid number", file=sys.stderr)
+        return None
+    if not math.isfinite(km):
+        print("predict: mileage must be a finite number", file=sys.stderr)
         return None
     if km < 0:
         print("predict: mileage cannot be negative", file=sys.stderr)

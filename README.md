@@ -45,6 +45,21 @@ The algorithm is unchanged — only the feature scale is. The saved thetas work
 directly on real kilometres and match the closed-form least-squares solution to
 5+ significant figures (the test suite asserts this).
 
+### Performance
+
+For the 24-point dataset training is instant either way (~1.5 ms). The default
+trainer is O(iterations × samples); `train.py --fast` uses the fact that both
+gradient sums are linear in the data and collapse to four precomputed moments,
+making each step O(1) — training time then stops depending on dataset size, for
+an **identical** result (`make bench`):
+
+| samples | naive | `--fast` | speedup |
+|--------:|------:|---------:|--------:|
+|     100 |   8 ms |  0.16 ms |    50× |
+|  10 000 | 812 ms |  1.15 ms |   706× |
+| 100 000 |  8.2 s |  9.5 ms |   867× |
+| 1 000 000 | ~80 s |  93 ms |  ~860× |
+
 ## Bonus
 
 ```sh
@@ -62,22 +77,27 @@ On this dataset: **R² ≈ 0.733** (73 % of the price variance explained),
 ## Develop
 
 ```sh
-make test     # stdlib unittest suite (zero dependencies)
+make test     # ~108 cases: core unit tests + end-to-end CLI stress (zero deps)
+make bench    # naive vs --fast trainer benchmark
 make lint     # ruff check + ruff format --check
 make format   # ruff format + autofix
 make fclean   # remove theta.csv / regression.svg / caches
 ```
 
-Requires only Python 3.10+ (developed on 3.12); `ruff` is the sole dev tool.
+The stress suite (`tests/test_cli.py`) drives the real programs through valid,
+invalid, weird and long inputs and asserts none ever crash. Requires only
+Python 3.10+ (developed on 3.12); `ruff` is the sole dev tool.
 
 ## Files
 
 | File                   | Role                                                  |
 |------------------------|-------------------------------------------------------|
 | `linear_regression.py` | core: load, normalise→GD→de-normalise, metrics, IO    |
-| `train.py`             | mandatory: train and save `theta.csv`                 |
+| `train.py`             | mandatory: train and save `theta.csv` (`--fast` path) |
 | `predict.py`           | mandatory: mileage → estimated price                  |
 | `precision.py`         | bonus: model precision (R²/MSE/RMSE/MAE)              |
 | `plot.py`              | bonus: SVG + ASCII visualisation                      |
-| `tests/test_core.py`   | unittest verification (incl. vs closed-form)          |
+| `tests/test_core.py`   | core unit tests (fast≡naive, vs closed-form, edges)   |
+| `tests/test_cli.py`    | end-to-end CLI stress (~108 input scenarios)          |
+| `bench.py`             | naive vs `--fast` trainer benchmark                   |
 | `data.csv`             | the provided dataset (`km,price`)                     |
